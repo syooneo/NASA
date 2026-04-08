@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cosmic Explorer - Final Version</title>
+    <style>
+        :root {
+            --bg-body: #0d1117;
+            --bg-card: #161b22;
+            --text-main: #c9d1d9;
+            --text-muted: #8b949e;
+            --accent-blue: #58a6ff;
+            --accent-green: #238636;
+            --border-color: #30363d;
+        }
+
+        [data-theme="light"] {
+            --bg-body: #f0f2f5;
+            --bg-card: #ffffff;
+            --text-main: #1f2328;
+            --text-muted: #656d76;
+            --accent-blue: #0969da;
+            --accent-green: #1a7f37;
+            --border-color: #d0d7de;
+        }
+
+        body { background-color: var(--bg-body); color: var(--text-main); font-family: 'Segoe UI', sans-serif; margin: 0; transition: 0.3s; }
+        header { display: flex; justify-content: space-between; align-items: center; padding: 1rem 5%; border-bottom: 1px solid var(--border-color); }
+        
+        .theme-toggle-btn { background: var(--bg-card); border: 1px solid var(--border-color); color: var(--text-main); padding: 8px 16px; border-radius: 20px; cursor: pointer; font-weight: bold; }
+        
+        .tabs { display: flex; justify-content: center; gap: 10px; border-bottom: 1px solid var(--border-color); margin: 2rem 0; }
+        .tab-link { background: none; border: none; color: var(--text-muted); padding: 10px 25px; cursor: pointer; font-size: 1rem; transition: 0.3s; }
+        .tab-link.active { color: var(--accent-blue); border-bottom: 2px solid var(--accent-blue); font-weight: bold; }
+
+        .content-wrapper { max-width: 1000px; margin: 0 auto; padding: 0 20px; }
+        .tab-content { display: none; }
+        .tab-content.active { display: block; }
+
+        .display-card { background: var(--bg-card); padding: 30px; border-radius: 20px; border: 1px solid var(--border-color); margin-bottom: 30px; text-align: center; position: relative; min-height: 400px; }
+
+        /* 슬라이더 화살표 */
+        .slider-nav { position: absolute; top: 200px; background: var(--accent-blue); color: white; border: none; width: 45px; height: 45px; border-radius: 50%; cursor: pointer; z-index: 10; font-size: 20px; box-shadow: 0 4px 15px rgba(0,0,0,0.3); }
+        .prev-arrow { left: 10px; }
+        .next-arrow { right: 10px; }
+        .slider-nav:disabled { opacity: 0.3; cursor: not-allowed; }
+
+        .explanation-container { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; text-align: left; margin-top: 30px; }
+        .lang-box { background: var(--bg-body); padding: 20px; border-radius: 12px; border: 1px solid var(--border-color); font-size: 0.9rem; line-height: 1.6; }
+        .responsive-img { width: 100%; max-width: 700px; border-radius: 10px; margin-bottom: 10px; }
+
+        /* 에러 메시지 스타일 */
+        .error-container { padding: 50px; display: none; flex-direction: column; align-items: center; gap: 20px; }
+        .error-container h3 { color: #ff6b6b; }
+        .retry-btn { background: var(--accent-green); color: white; border: none; padding: 12px 24px; border-radius: 8px; cursor: pointer; font-weight: bold; }
+
+        /* EPIC 그리드 */
+        .epic-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 15px; margin-top: 20px; }
+        .epic-item { background: var(--bg-body); padding: 10px; border-radius: 12px; border: 1px solid var(--border-color); }
+        .epic-item img { width: 100%; border-radius: 8px; aspect-ratio: 1/1; object-fit: cover; }
+
+        @media (max-width: 768px) { .explanation-container { grid-template-columns: 1fr; } .slider-nav { top: 150px; } }
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1>🌌 Cosmic Explorer</h1>
+        <button id="theme-btn" class="theme-toggle-btn" onclick="toggleTheme()">🌙 다크 모드</button>
+    </header>
+
+    <nav class="tabs">
+        <button class="tab-link active" onclick="switchTab(event, 'apod-section')">오늘의 우주 사진</button>
+        <button class="tab-link" onclick="switchTab(event, 'epic-section')">지구 관측 그리드</button>
+    </nav>
+
+    <main class="content-wrapper">
+        <section id="apod-section" class="tab-content active">
+            <div style="text-align:center; margin-bottom: 20px;">
+                <input type="date" id="apod-input" style="padding:10px; border-radius:5px; background:var(--bg-card); color:var(--text-main); border:1px solid var(--border-color);">
+                <button onclick="searchByInput()" style="padding:10px 20px; border:none; background:var(--accent-blue); color:white; border-radius:5px; cursor:pointer; font-weight:bold;">이동</button>
+            </div>
+            
+            <div class="display-card">
+                <button class="slider-nav prev-arrow" onclick="moveApod(1)">❮</button>
+                <button class="slider-nav next-arrow" id="apod-next" onclick="moveApod(-1)">❯</button>
+
+                <div id="apod-data-view">
+                    <h2 id="apod-title">불러오는 중...</h2>
+                    <img id="apod-img" class="responsive-img" src="">
+                    <div class="explanation-container">
+                        <div class="lang-box"><small>English</small><p id="en-text"></p></div>
+                        <div class="lang-box"><small>한국어 해석</small><p id="ko-text"></p></div>
+                    </div>
+                </div>
+
+                <div id="apod-error-view" class="error-container">
+                    <h3>⚠️ 사진을 찾을 수 없습니다</h3>
+                    <p>NASA에서 아직 사진을 업데이트하지 않았거나 서버 점검 중일 수 있습니다.</p>
+                    <button class="retry-btn" onclick="moveApod(1)">⬅️ 어제 사진 보러 가기</button>
+                </div>
+            </div>
+        </section>
+
+        <section id="epic-section" class="tab-content">
+            <div class="display-card">
+                <div style="display:flex; justify-content:center; align-items:center; gap:20px; margin-bottom:20px;">
+                    <button class="slider-nav" style="position:static;" onclick="moveEpic(1)">❮</button>
+                    <span id="epic-date-label" style="font-size:1.5rem; font-weight:bold;"></span>
+                    <button class="slider-nav" id="epic-next" style="position:static;" onclick="moveEpic(-1)">❯</button>
+                </div>
+                <div id="epic-grid" class="epic-grid"></div>
+                <p id="epic-status" style="margin-top:20px; color:var(--accent-blue);"></p>
+            </div>
+        </section>
+    </main>
+
+    <script>
+        const API_KEY = 'c9zi36ciUdnmrBqyuB7KxIj2I3tDSmDWX0ALNMiR';
+        let apodDate = new Date();
+        let epicDate = new Date(); epicDate.setDate(epicDate.getDate() - 2);
+
+        window.onload = () => {
+            const savedTheme = localStorage.getItem('theme') || 'dark';
+            document.documentElement.setAttribute('data-theme', savedTheme);
+            document.getElementById('apod-input').value = apodDate.toISOString().split('T')[0];
+            loadApod(apodDate.toISOString().split('T')[0]);
+            loadEpic();
+        };
+
+        function toggleTheme() {
+            const curr = document.documentElement.getAttribute('data-theme');
+            const target = curr === 'dark' ? 'light' : 'dark';
+            document.documentElement.setAttribute('data-theme', target);
+            localStorage.setItem('theme', target);
+            document.getElementById('theme-btn').innerText = target === 'dark' ? '🌙 다크 모드' : '☀️ 라이트 모드';
+        }
+
+        function switchTab(e, id) {
+            document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+            document.querySelectorAll('.tab-link').forEach(l => l.classList.remove('active'));
+            document.getElementById(id).classList.add('active');
+            e.currentTarget.classList.add('active');
+        }
+
+        async function loadApod(dateStr) {
+            const dataView = document.getElementById('apod-data-view');
+            const errorView = document.getElementById('apod-error-view');
+            dataView.style.opacity = "0.5";
+
+            try {
+                const res = await fetch(`https://api.nasa.gov/planetary/apod?api_key=${API_KEY}&date=${dateStr}`);
+                if(!res.ok) throw new Error();
+                const data = await res.json();
+
+                dataView.style.display = "block";
+                errorView.style.display = "none";
+                document.getElementById('apod-title').innerText = `${data.title} (${dateStr})`;
+                document.getElementById('apod-img').src = data.url;
+                document.getElementById('en-text').innerText = data.explanation;
+                document.getElementById('ko-text').innerText = "번역 중...";
+                document.getElementById('ko-text').innerText = await translate(data.explanation);
+                dataView.style.opacity = "1";
+            } catch (e) {
+                dataView.style.display = "none";
+                errorView.style.display = "flex";
+            }
+            document.getElementById('apod-next').disabled = (dateStr >= new Date().toISOString().split('T')[0]);
+        }
+
+        function moveApod(days) {
+            apodDate.setDate(apodDate.getDate() - days);
+            const ds = apodDate.toISOString().split('T')[0];
+            document.getElementById('apod-input').value = ds;
+            loadApod(ds);
+        }
+
+        function searchByInput() {
+            const val = document.getElementById('apod-input').value;
+            if(val) { apodDate = new Date(val); loadApod(val); }
+        }
+
+        async function loadEpic() {
+            const ds = epicDate.toISOString().split('T')[0];
+            const grid = document.getElementById('epic-grid');
+            document.getElementById('epic-date-label').innerText = ds;
+            grid.innerHTML = '로딩 중...';
+
+            try {
+                const res = await fetch(`https://api.nasa.gov/EPIC/api/natural/date/${ds}?api_key=${API_KEY}`);
+                const data = await res.json();
+                if(data.length > 0) {
+                    grid.innerHTML = '';
+                    data.slice(0, 9).forEach(item => {
+                        const y = item.date.split(' ')[0].split('-');
+                        const url = `https://epic.gsfc.nasa.gov/archive/natural/${y[0]}/${y[1]}/${y[2]}/png/${item.image}.png`;
+                        grid.innerHTML += `<div class="epic-item"><img src="${url}"><br><small>${item.date.split(' ')[1]}</small></div>`;
+                    });
+                } else { moveEpic(1); }
+            } catch(e) { grid.innerHTML = '데이터 로드 실패'; }
+            document.getElementById('epic-next').disabled = (ds >= new Date().toISOString().split('T')[0]);
+        }
+
+        function moveEpic(days) { epicDate.setDate(epicDate.getDate() - days); loadEpic(); }
+
+        async function translate(text) {
+            const res = await fetch(`https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=ko&dt=t&q=${encodeURIComponent(text)}`);
+            const data = await res.json();
+            return data[0].map(s => s[0]).join('');
+        }
+    </script>
+</body>
+</html>
